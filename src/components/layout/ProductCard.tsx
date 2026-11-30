@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import type { MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, FolderCheck, Heart, Plus } from 'lucide-react';
+import { ArrowUpRight, FolderCheck, Heart } from 'lucide-react';
 import { useCart } from '../../lib/cart/CartProvider';
 import { accentToTileVariant } from '../../lib/data/format';
 import type { Collection, Product } from '../../lib/data/types';
@@ -71,24 +71,9 @@ export function ProductCard({
   enableViewTransition = true,
   className = '',
 }: ProductCardProps) {
-  const {
-    addToCart,
-    removeFromCart,
-    isInCart,
-    isOwnedProduct,
-    isSaved,
-    toggleSaved,
-    setCartOpen,
-  } = useCart();
+  const { isOwnedProduct, isSaved, toggleSaved } = useCart();
   const { toast } = useToast();
-  const [justAdded, setJustAdded] = useState(false);
-  const addedTimerRef = useRef<number | null>(null);
-  useEffect(() => () => {
-    if (addedTimerRef.current !== null) window.clearTimeout(addedTimerRef.current);
-  }, []);
-
   const saved = isSaved(product.id);
-  const inCart = isInCart(product.id);
   const owned = isOwnedProduct(product.id);
   const tileVariant = accentToTileVariant(collection?.accent);
   const tileClasses = TILE_TINT_CLASSES[tileVariant] ?? TILE_TINT_CLASSES.stone;
@@ -112,105 +97,59 @@ export function ProductCard({
     });
   };
 
-  const handleAdd = (e: MouseEvent<HTMLButtonElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (isPreviewData) {
-      toast({
-        title: 'Preview data only',
-        description: 'Purchases open once live products are published in Supabase.',
-      });
-      return;
-    }
-    if (inCart) {
-      setCartOpen(true);
-      return;
-    }
-    const rect = e.currentTarget.getBoundingClientRect();
-    const added = addToCart(product, false, {
-      x: rect.left + rect.width / 2,
-      y: rect.top + rect.height / 2,
-    });
-    if (!added) {
-      toast({ title: "That didn't work.", description: 'Try again, or write to heyarkvoid@gmail.com.', tone: 'error' });
-      return;
-    }
-    setJustAdded(true);
-    if (addedTimerRef.current !== null) window.clearTimeout(addedTimerRef.current);
-    addedTimerRef.current = window.setTimeout(() => setJustAdded(false), 650);
-    toast({
-      title: `Added ${product.name}`,
-      description: '1 licence. Yours for life.',
-      tone: 'success',
-      undoLabel: 'Undo',
-      onUndo: () => removeFromCart(product.id),
-    });
-  };
+  const renderActions = (compactMode = false) => {
+    const buttonBase = 'inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border text-center font-medium transition-colors kv-press focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2';
+    const buttonSize = compactMode
+      ? 'min-h-[44px] px-2.5 text-[11px]'
+      : 'min-h-[44px] px-3 sm:px-4 text-xs sm:text-sm';
 
-  const renderActions = (compactMode = false) => (
-    <div
-      className={`relative z-10 flex items-center gap-2 ${
-        compactMode ? 'flex-wrap' : 'w-full'
-      }`}
-    >
-      {owned ? (
+    return (
+      <div className="relative z-10 flex w-full items-center gap-2">
         <Link
-          to="/account?tab=library"
+          to={productHref}
           viewTransition
+          aria-label={'Preview ' + product.name}
           onClick={(e) => e.stopPropagation()}
-          className={`inline-flex items-center justify-center gap-1.5 rounded-full bg-success-bg text-success border border-success/20 font-medium hover:opacity-90 transition-opacity kv-press focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 ${
-            compactMode
-              ? 'min-h-[38px] px-3 text-xs'
-              : 'min-h-[42px] px-3.5 text-xs sm:text-sm flex-1'
-          }`}
+          className={buttonBase + ' ' + buttonSize + ' border-line-strong bg-surface text-ink hover:border-ink'}
         >
-          <FolderCheck size={15} strokeWidth={1.75} aria-hidden="true" />
-          <span className="truncate">In your library</span>
+          Preview
         </Link>
-      ) : (
-        <button
-          type="button"
-          disabled={isPreviewData}
-          onClick={handleAdd}
-          className={`inline-flex items-center justify-center gap-1.5 rounded-full bg-surface text-ink border border-line-strong hover:border-ink font-medium transition-colors kv-press cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 ${
-            compactMode
-              ? 'min-h-[38px] px-3 text-xs'
-              : 'min-h-[42px] px-3 sm:px-4 text-xs sm:text-sm flex-1'
-          }`}
-        >
-          {justAdded ? (
-            <>
-              <Check size={15} strokeWidth={2.2} className="text-success shrink-0" aria-hidden="true" />
-              <span className="truncate">Added</span>
-            </>
-          ) : inCart ? (
-            <>
-              <Check size={15} strokeWidth={2} className="text-success shrink-0" aria-hidden="true" />
-              <span className="truncate">In cart</span>
-            </>
-          ) : (
-            <>
-              <Plus size={15} strokeWidth={2} className="shrink-0" aria-hidden="true" />
-              <span className="truncate">{isPreviewData ? 'Preview' : 'Add to cart'}</span>
-            </>
-          )}
-        </button>
-      )}
 
-      <Link
-        to={productHref}
-        viewTransition
-        onClick={(e) => e.stopPropagation()}
-        className={`inline-flex items-center justify-center rounded-full bg-ink text-white border border-ink hover:bg-ink-soft font-medium transition-colors kv-press shrink-0 focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 ${
-          compactMode
-            ? 'min-h-[38px] px-3.5 text-xs'
-            : 'min-h-[42px] px-4 sm:px-5 text-xs sm:text-sm'
-        }`}
-      >
-        View
-      </Link>
-    </div>
-  );
+        {owned ? (
+          <Link
+            to="/account?tab=library"
+            viewTransition
+            aria-label={'Open ' + product.name + ' in your library'}
+            onClick={(e) => e.stopPropagation()}
+            className={buttonBase + ' ' + buttonSize + ' border-success/20 bg-success-bg text-success hover:border-success/40'}
+          >
+            <FolderCheck size={15} strokeWidth={1.75} aria-hidden="true" />
+            <span className="truncate">Library</span>
+          </Link>
+        ) : isPreviewData ? (
+          <button
+            type="button"
+            disabled
+            aria-label={'Purchasing ' + product.name + ' is disabled for preview data'}
+            className={buttonBase + ' ' + buttonSize + ' cursor-not-allowed border-line bg-stone text-ink-2 opacity-70'}
+          >
+            Preview only
+          </button>
+        ) : (
+          <Link
+            to={productHref + '?buy=1'}
+            viewTransition
+            aria-label={'Buy ' + product.name}
+            onClick={(e) => e.stopPropagation()}
+            className={buttonBase + ' ' + buttonSize + ' border-ink bg-ink text-white hover:bg-ink-soft'}
+          >
+            Buy now
+            <ArrowUpRight size={14} strokeWidth={1.8} aria-hidden="true" />
+          </Link>
+        )}
+      </div>
+    );
+  };
 
   const renderFormatChips = () => {
     if (visibleFormats.length === 0) return null;

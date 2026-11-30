@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { MobileStickyBuyBar } from '../components/product/MobileStickyBuyBar';
 import { ProductEditorialSections } from '../components/product/ProductEditorialSections';
 import { ProductGallery } from '../components/product/ProductGallery';
@@ -34,6 +34,7 @@ function useIsDesktop(): boolean {
 export function ProductDetailPage() {
   const { slug = '' } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const isDesktop = useIsDesktop();
   const { user, profile, loading: authLoading } = useAuth();
   const {
@@ -164,6 +165,21 @@ export function ProductDetailPage() {
       window.removeEventListener('resize', scheduleCheck);
     };
   }, [isDesktop, loading, detail]);
+
+  // Listing-page Buy now links arrive with ?buy=1. Keep the established product detail page as the purchase surface.
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get('buy') !== '1' || loading || !detail) return;
+
+    const frame = window.requestAnimationFrame(() => {
+      const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+      purchaseAnchorRef.current?.scrollIntoView({
+        behavior: reducedMotion ? 'auto' : 'smooth',
+        block: 'center',
+      });
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, [location.search, loading, detail]);
 
   const handleBack = useCallback(() => {
     if (typeof window !== 'undefined' && window.history.length > 1) {
